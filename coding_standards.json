@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "languages": ["python", "javascript", "java"],
+  "description": "Machine-readable code-review standards for Python, JavaScript, and Java.",
+  "rules": [
+    {
+      "id": "avoid-dynamic-execution",
+      "category": "security",
+      "severity": "high",
+      "pattern": "\\b(?:eval|exec)\\s*\\(",
+      "message": "Dynamic code execution can run untrusted input.",
+      "suggestion": "Avoid dynamic execution, or strictly validate and isolate the input."
+    },
+    {
+      "id": "avoid-shell-subprocess",
+      "category": "security",
+      "severity": "high",
+      "pattern": "\\bsubprocess\\.\\w+\\s*\\(.*\\bshell\\s*=\\s*True\\b",
+      "message": "Running a subprocess through a shell can enable command injection.",
+      "suggestion": "Pass arguments as a list and leave shell execution disabled."
+    },
+    {
+      "id": "avoid-bare-except",
+      "category": "quality",
+      "severity": "medium",
+      "pattern": "\\bexcept\\s*:\\s*(?:pass\\s*)?$",
+      "message": "A bare exception handler can hide unexpected failures.",
+      "suggestion": "Catch the specific exception types that can be handled."
+    },
+    {
+      "id": "parameterize-sql",
+      "category": "security",
+      "severity": "high",
+      "pattern": "\\.execute\\s*\\(\\s*(?:f[\"']|[\"'][^\"']*[\"']\\s*%|[\"'][^\"']*[\"']\\s*\\+)",
+      "message": "SQL is built using string interpolation, which can enable SQL injection.",
+      "suggestion": "Use parameterized queries and pass values separately to the database driver."
+    },
+    {
+      "id": "avoid-hard-coded-credentials",
+      "category": "security",
+      "severity": "high",
+      "pattern": "(?i)\\b(?:api[_-]?key|secret|password|token)\\b\\s*[:=]\\s*(['\"])([^'\"]{8,})\\1",
+      "ignore_pattern": "(?i)^(?:your[-_ ]|example|sample|placeholder|changeme|replace[-_ ])",
+      "ignore_group": 2,
+      "message": "A value that looks like a hard-coded credential is present.",
+      "suggestion": "Load credentials from environment variables or a secret manager."
+    }
+  ]
+}
