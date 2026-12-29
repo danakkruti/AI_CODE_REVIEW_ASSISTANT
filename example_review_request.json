@@ -1,0 +1,5 @@
+{
+  "filename": "example.py",
+  "code": "def process_first_order(order):\n    validate(order)\n    calculate_total(order)\n    save(order)\n\ndef process_second_order(order):\n    validate(order)\n    calculate_total(order)\n    save(order)",
+  "use_ai": false
+}

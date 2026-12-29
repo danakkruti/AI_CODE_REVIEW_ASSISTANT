@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from backend.app.ai_review import ai_is_configured, review_with_ai
+from backend.app.ai_review import AIReviewError, _parse_findings
 
 
 class AzureAIReviewTests(unittest.TestCase):
@@ -39,7 +40,6 @@ class AzureAIReviewTests(unittest.TestCase):
         call = azure_client.return_value.chat.completions.create.call_args.kwargs
         self.assertEqual(call["model"], "gpt-4o")
         self.assertEqual(call["response_format"], {"type": "json_object"})
-        self.assertIn("avoid-dynamic-execution", call["messages"][0]["content"])
 
     def test_azure_is_not_configured_when_api_key_is_missing(self) -> None:
         settings = {
@@ -48,6 +48,37 @@ class AzureAIReviewTests(unittest.TestCase):
         }
         with patch.dict(os.environ, settings, clear=True):
             self.assertFalse(ai_is_configured())
+
+
+class AIResponseValidationTests(unittest.TestCase):
+    def test_accepts_valid_findings(self) -> None:
+        content = (
+            '{"findings":[{"category":"maintainability","severity":"medium",'
+            '"line":2,"message":"Poor name","suggestion":"Rename it"}]}'
+        )
+
+        findings = _parse_findings(content, line_count=3)
+
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].line, 2)
+
+    def test_rejects_invalid_category(self) -> None:
+        content = (
+            '{"findings":[{"category":"unknown","severity":"low","line":1,'
+            '"message":"Issue","suggestion":"Fix it"}]}'
+        )
+
+        with self.assertRaises(AIReviewError):
+            _parse_findings(content, line_count=2)
+
+    def test_rejects_line_outside_source(self) -> None:
+        content = (
+            '{"findings":[{"category":"quality","severity":"low","line":8,'
+            '"message":"Issue","suggestion":"Fix it"}]}'
+        )
+
+        with self.assertRaises(AIReviewError):
+            _parse_findings(content, line_count=3)
 
 
 if __name__ == "__main__":

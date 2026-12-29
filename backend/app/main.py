@@ -1,4 +1,3 @@
-import ast
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -7,8 +6,6 @@ from pydantic import BaseModel, Field, field_validator
 from .ai_review import AIReviewError, ai_is_configured
 from .constants import MAX_REVIEW_SOURCE_LENGTH, SOURCE_LANGUAGE_NAMES
 from .review_service import create_review as review_source
-from .reviewer import RulesConfigurationError
-
 MAX_UPLOAD_BYTES = MAX_REVIEW_SOURCE_LENGTH * 4
 SUPPORTED_SOURCE_EXTENSIONS = frozenset(SOURCE_LANGUAGE_NAMES)
 
@@ -32,22 +29,11 @@ def _create_review(code: str, filename: str | None, use_ai: bool) -> dict[str, o
             status_code=415,
             detail="Unsupported file type. Submit a .py, .js, or .java source file.",
         )
-    extension = Path(filename).suffix.lower() if filename else ".py"
-    if extension == ".py":
-        try:
-            ast.parse(code, filename=filename or "<submitted>")
-        except SyntaxError as error:
-            line = f" on line {error.lineno}" if error.lineno else ""
-            raise HTTPException(
-                status_code=422,
-                detail=f"The submitted code has invalid Python syntax{line}.",
-            ) from error
-
     if use_ai and not ai_is_configured():
         raise HTTPException(
             status_code=503,
             detail=(
-                "AI provider settings are incomplete. Check your .env "
+                "OpenAI provider settings are incomplete. Check your .env "
                 "configuration."
             ),
         )
@@ -55,16 +41,14 @@ def _create_review(code: str, filename: str | None, use_ai: bool) -> dict[str, o
         return review_source(code, filename, use_ai)
     except AIReviewError as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
-    except RulesConfigurationError as error:
-        raise HTTPException(status_code=500, detail=str(error)) from error
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title="GEN AI Code Review Assistant",
         description=(
-            "Review Python source code for quality, security, performance, and "
-            "maintainability issues. AI reviews are opt-in per request."
+            "Review Python, JavaScript, and Java source code for quality, "
+            "security, performance, and maintainability issues."
         ),
         version="0.1.0",
     )
@@ -120,6 +104,15 @@ def create_app() -> FastAPI:
             )
 
         return _create_review(code, filename, use_ai)
+    frontend_directory = Path(__file__).resolve().parents[2] / "frontend"
+    if (frontend_directory / "index.html").is_file():
+        from fastapi.staticfiles import StaticFiles
+
+        app.mount(
+            "/",
+            StaticFiles(directory=frontend_directory, html=True),
+            name="frontend",
+        )
 
     return app
 

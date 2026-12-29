@@ -1,110 +1,45 @@
 # AI Code Review Assistant
 
-A local-first FastAPI service for reviewing Python, JavaScript, and Java source
-code. It combines configurable local checks with optional AI-generated
-findings. AI review is disabled by default; when enabled, source code is sent to
-the configured AI provider.
-
-## Features
-
-- Review pasted code or upload a source file.
-- Run configurable, regex-based local checks without an AI provider.
-- Optionally combine local checks with AI review.
-- Return findings with category, severity, line number, message, and suggestion.
-- Check Python syntax. JavaScript and Java syntax are not validated.
-
-Local checks are lightweight heuristics, not a substitute for a full static
-analyzer or a human review. AI-generated findings may be inaccurate; verify
-them before applying suggestions.
+FastAPI and React application that performs lightweight local code-quality
+checks and can optionally send Python, JavaScript, and Java source code to an
+OpenAI or OpenAI-compatible provider. Local checks cover duplicate blocks,
+poor Python names, oversized functions and parameters, TODO markers, and long
+lines.
 
 ## Requirements
 
 - Python 3.11 or newer
+- A configured OpenAI-compatible provider
 
 ## Install and run
 
-From the project directory, create and activate a virtual environment, install
-the project, then start the API:
-
 ```powershell
 py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install -e .
 python -m uvicorn backend.app.main:app --reload
 ```
 
-The API is available at `http://127.0.0.1:8000`. Open
-`http://127.0.0.1:8000/docs` for interactive API documentation.
+Open `http://127.0.0.1:8000` for the browser interface and
+`http://127.0.0.1:8000/docs` for the API documentation.
 
-## Review code
-
-Send a JSON request to `POST /api/reviews`. The `filename` is optional; if
-provided, it must end in `.py`, `.js`, or `.java`. The `use_ai` field defaults
-to `false`.
+Keep the terminal running while testing. To verify the app from another
+terminal:
 
 ```powershell
-$body = @{
-    filename = "example.py"
-    code = "eval(user_input)"
-    use_ai = $false
-} | ConvertTo-Json
-
-Invoke-RestMethod `
-    -Uri "http://127.0.0.1:8000/api/reviews" `
-    -Method Post `
-    -ContentType "application/json" `
-    -Body $body
+Invoke-RestMethod http://127.0.0.1:8000/api/reviews `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body '{"filename":"example.py","code":"def BadName():\n    tmp = 1\n    return tmp","use_ai":false}'
 ```
 
-To upload a source file, use `POST /api/reviews/upload` with multipart form
-data. For example, with `curl.exe`:
+For this verification request, `use_ai: false` runs local-only checks and does
+not require provider credentials.
 
-```powershell
-curl.exe -X POST `
-    -F "file=@example.py" `
-    -F "use_ai=false" `
-    http://127.0.0.1:8000/api/reviews/upload
-```
+## Configure optional AI review
 
-Both endpoints accept between 1 and 100,000 characters of non-blank code.
-Uploads must be UTF-8 text and no larger than 100,000 characters. Unsupported
-file types, invalid Python syntax, and unreadable uploads are rejected.
-
-The response includes the review method, a count summary, and a `findings`
-array. Each finding has a category (`quality`, `security`, `performance`, or
-`maintainability`), a severity (`high`, `medium`, or `low`), a 1-based line
-number, a message, and a suggestion.
-
-## Configure coding standards
-
-Local checks load their rules from `coding_standards.json`. The file declares
-supported languages and a list of rules. Each rule includes an ID, category,
-severity, regular-expression pattern, message, and suggestion. Rules may also
-use `ignore_pattern` and `ignore_group` to exclude known placeholders.
-
-Missing or invalid standards configuration causes a review error; it is not
-silently ignored.
-
-## Enable AI review
-
-AI review requires provider settings and an explicit `"use_ai": true` request
-field. Create a `.env` file in the project root for one of the following
-providers.
-
-### Azure OpenAI
-
-```env
-AI_PROVIDER=azure
-AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
-AZURE_OPENAI_API_KEY=your-secret-key
-OPENAI_API_VERSION=2024-02-01
-AZURE_OPENAI_DEPLOYMENT=gpt-4o
-```
-
-`OPENAI_API_VERSION` and `AZURE_OPENAI_DEPLOYMENT` are optional; the defaults
-are `2024-02-01` and `gpt-4o`.
-
-### OpenAI or an OpenAI-compatible endpoint
+Copy [.env.example](./.env.example) to `.env` in the project root, then set
+the provider credentials:
 
 ```env
 AI_PROVIDER=openai
@@ -112,29 +47,50 @@ AI_API_KEY=your-secret-key
 AI_MODEL=gpt-4o-mini
 ```
 
-For another OpenAI-compatible service, set `AI_PROVIDER=openai-compatible` and
-optionally set `AI_BASE_URL` to the service's API base URL. `AI_MODEL` defaults
-to `gpt-4o-mini`; the default base URL is `https://api.openai.com/v1`.
+Azure OpenAI:
 
-Keep credentials private and out of version control. Only enable AI review for
-source code you are permitted to share with the configured provider.
+```env
+AI_PROVIDER=azure
+AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
+AZURE_OPENAI_API_KEY=your-secret-key
+AZURE_OPENAI_DEPLOYMENT=gpt-4o
+```
+
+For another OpenAI-compatible endpoint:
+
+```env
+AI_PROVIDER=openai-compatible
+AI_API_KEY=your-secret-key
+AI_BASE_URL=https://provider.example/v1
+AI_MODEL=your-model
+```
+
+## Review source code
+
+An example request body is available in
+[example_review_request.json](./example_review_request.json).
+It demonstrates duplicate-code-block detection. Set `use_ai` to `true` to
+additionally send the source code to the configured AI provider.
+
+```powershell
+$body = Get-Content -Raw .\example_review_request.json
+Invoke-RestMethod `
+  -Uri "http://127.0.0.1:8000/api/reviews" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body $body
+```
+
+Uploads accept `.py`, `.js`, and `.java` files:
+
+```powershell
+curl.exe -X POST `
+  -F "file=@example.py" `
+  http://127.0.0.1:8000/api/reviews/upload
+```
 
 ## Run tests
 
 ```powershell
 python -m unittest discover -s tests
-```
-
-## Project layout
-
-```text
-backend/
-  app/
-    ai_review.py       # Optional AI provider integration
-    constants.py       # Shared review limits and categories
-    main.py            # FastAPI application and endpoints
-    review_service.py  # Combines local and AI findings
-    reviewer.py        # Local rules and finding summaries
-coding_standards.json  # Configurable local review rules
-tests/                 # Unit and API tests
 ```
