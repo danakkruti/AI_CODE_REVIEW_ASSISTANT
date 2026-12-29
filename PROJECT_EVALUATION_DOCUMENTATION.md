@@ -420,7 +420,6 @@ tests/
   test_review_service.py
   test_reviewer.py
 .env.example
-coding_standards.json
 example_review_request.json
 PROJECT_EVALUATION_DOCUMENTATION.md
 README.md

@@ -1,6 +1,0 @@
-{
-  "version": 1,
-  "languages": ["python", "javascript", "java"],
-  "description": "Machine-readable code-review standards for Python, JavaScript, and Java.",
-  "rules": []
-}

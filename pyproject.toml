@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "local-code-review-assistant"
 version = "0.1.0"
-description = "A local web app for AI-assisted source code review"
+description = "A local-first FastAPI and React application for source code review"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115,<1",
